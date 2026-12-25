@@ -1,0 +1,26 @@
+[
+  {
+    "name": "latent_dim_2_beta_1.0",
+    "latent_dim": 2,
+    "beta": 1.0,
+    "epochs": 8,
+    "test_recon_bce": 150.02594421386718,
+    "test_mse": 34.54255055541992
+  },
+  {
+    "name": "latent_dim_8_beta_1.0",
+    "latent_dim": 8,
+    "beta": 1.0,
+    "epochs": 5,
+    "test_recon_bce": 101.78428869628907,
+    "test_mse": 17.671386611938477
+  },
+  {
+    "name": "latent_dim_2_beta_0.3",
+    "latent_dim": 2,
+    "beta": 0.3,
+    "epochs": 8,
+    "test_recon_bce": 150.09145627441407,
+    "test_mse": 34.33762965698242
+  }
+]

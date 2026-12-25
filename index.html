@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>From Pixels to Latent Space | VAE Lab</title>
+  <meta name="description" content="Explore Auto-Encoding Variational Bayes with an eight-step animation, live MNIST digit interpolation and results from our PyTorch experiments." />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" type="image/png" href="assets/principle_reconstruction.png" />
+</head>
+<body>
+  <header class="hero" id="top">
+    <nav class="nav container" aria-label="Main navigation">
+      <a class="brand" href="#top">VAE<span>Lab</span></a>
+      <div class="nav-links">
+        <a href="#idea">Method</a>
+        <a href="#principle-demo">Animation</a>
+        <a href="#demo">Interactive demo</a>
+        <a href="#results">Results</a>
+        <a href="#paper">Paper</a>
+      </div>
+    </nav>
+    <div class="hero-content container">
+      <div class="hero-copy">
+        <p class="eyebrow">Auto-Encoding Variational Bayes</p>
+        <h1>From pixels to<br /><em>latent space</em></h1>
+        <p class="lead">How does a handwritten 7 turn into a 2? Follow a digit through a variational autoencoder (VAE), then trace your own path across its two-dimensional map.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="#demo">Explore the map <span aria-hidden="true">↓</span></a>
+          <a class="button ghost" href="https://arxiv.org/abs/1312.6114" target="_blank" rel="noopener noreferrer">Read the paper <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <figure class="hero-card" aria-label="How the VAE reconstructs one handwritten seven">
+        <div class="process-step">
+          <span>01 / Input</span>
+          <img src="assets/principle_input.png" alt="Original handwritten seven" width="112" height="112" />
+          <strong>Image x</strong><small>28 × 28 pixels</small>
+        </div>
+        <div class="process-arrow" aria-hidden="true">→</div>
+        <div class="process-step accent">
+          <span>02 / Sample</span>
+          <svg class="hero-distribution" viewBox="0 0 112 112" role="img" aria-label="A point sampled near the center of a two-dimensional Gaussian distribution">
+            <path d="M0 28H112 M0 56H112 M0 84H112 M28 0V112 M56 0V112 M84 0V112" stroke="#b4512f" stroke-opacity=".16" />
+            <g stroke="#b4512f" fill="#d96c43" fill-opacity=".14">
+              <ellipse cx="56" cy="56" rx="46" ry="39" stroke-dasharray="3 4" />
+              <ellipse cx="56" cy="56" rx="31" ry="26" stroke-opacity=".6" />
+              <ellipse cx="56" cy="56" rx="15" ry="13" />
+            </g>
+            <circle cx="56" cy="56" r="3" fill="#b4512f" />
+            <circle cx="62" cy="69" r="5.5" fill="#176c67" stroke="white" stroke-width="2" />
+          </svg>
+          <strong>Latent z</strong><small>2 coordinates</small>
+        </div>
+        <div class="process-arrow" aria-hidden="true">→</div>
+        <div class="process-step">
+          <span>03 / Decode</span>
+          <img src="assets/principle_reconstruction.png" alt="Reconstructed seven with softer edges" width="112" height="112" />
+          <strong>Output x̂</strong><small>28 × 28 pixels</small>
+        </div>
+      </figure>
+    </div>
+  </header>
+
+  <main>
+    <section class="section" id="idea">
+      <div class="container">
+        <div class="section-heading">
+          <p class="eyebrow">01 / Method</p>
+          <h2>How does a VAE learn a map?</h2>
+          <p>Imagine two people writing a 7. Their strokes differ, but both digits share a slant and a top bar. A VAE learns to reconstruct each image from a small region of latent space. Similar shapes often end up near each other, even though the model never sees their labels during training.</p>
+        </div>
+        <div class="steps-grid">
+          <article class="step-card">
+            <span class="step-number">01</span><h3>Encode the image</h3>
+            <p>The encoder reads 784 pixel intensities. It predicts a mean μ and a log variance log σ² for each coordinate of the distribution q(z|x).</p>
+            <code>encoder(x) → (μ, log σ²)</code>
+          </article>
+          <article class="step-card highlighted">
+            <span class="step-number">02</span><h3>Sample a point</h3>
+            <p>Draw standard normal noise ε. Scale it by σ and add μ. This reparameterization lets gradients flow back through both predictions.</p>
+            <code>z = μ + σ ⊙ ε</code>
+          </article>
+          <article class="step-card">
+            <span class="step-number">03</span><h3>Decode the point</h3>
+            <p>The decoder turns the two coordinates of z into 784 pixel values. Arrange them in 28 rows to see the reconstructed digit.</p>
+            <code>decoder(z) → x̂</code>
+          </article>
+        </div>
+        <div class="formula-card">
+          <div>
+            <p class="eyebrow">Training objective</p><h3>What keeps the map useful?</h3>
+            <p>Training maximizes the evidence lower bound (ELBO). The first term rewards accurate reconstructions. The KL penalty encourages each encoded distribution to stay close to the standard normal prior p(z).</p>
+          </div>
+          <div class="formula">ELBO = E<sub>q(z|x)</sub>[log p(x|z)] <span>− KL(q(z|x) ‖ p(z))</span></div>
+        </div>
+        <div class="principle-demo" id="principle-demo">
+          <div class="principle-topline"><span>VAE walkthrough</span><span><span id="principle-step-label">1 / 8</span> · <span id="principle-play-status">Paused</span></span></div>
+          <div class="principle-layout">
+            <div class="principle-stage">
+              <canvas id="principle-canvas" width="900" height="430" aria-label="Eight steps from an MNIST image to its reconstruction" aria-describedby="principle-description"></canvas>
+            </div>
+            <aside class="principle-explainer">
+              <p class="eyebrow">Inside the model</p>
+              <h3 id="principle-title" aria-live="polite">Start with a digit</h3>
+              <p id="principle-description">This handwritten 7 comes from the MNIST test set. Each square holds one grayscale value.</p>
+              <div id="principle-math" class="principle-math">Input x · 28 × 28 grayscale image</div>
+              <div class="principle-controls">
+                <button id="principle-prev" type="button">← Back</button>
+                <button id="principle-play" type="button" class="primary-control">▶ Play</button>
+                <button id="principle-next" type="button">Next →</button>
+              </div>
+            </aside>
+          </div>
+          <input id="principle-slider" type="range" min="0" max="7" step="1" value="0" aria-label="Animation step" />
+          <div id="principle-dots" class="principle-dots" role="group" aria-label="Jump to a step"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section demo-section" id="demo">
+      <div class="container">
+        <div class="section-heading compact">
+          <p class="eyebrow">02 / Interactive demo</p>
+          <h2>What lies between two digits?</h2>
+          <p>Move the slider through 12 frames from a 7 to a 2. The endpoints are the encoder’s mean coordinates for two MNIST test images. Choose another pair of digits or place your own points on the map.</p>
+        </div>
+        <div class="demo-grid">
+          <article class="demo-card interpolation-card">
+            <div class="card-topline"><span>Interpolation</span><span><span id="inference-status" role="status">Loading model…</span> · <span id="frame-label">1 / 12</span></span></div>
+            <div class="digit-stage">
+              <canvas id="interpolation-canvas" width="28" height="28" aria-label="Digit decoded at the current point" hidden></canvas>
+              <img id="interpolation-image" src="assets/interpolation_frames/frame-00.png" alt="Digit from the default interpolation sequence" />
+            </div>
+            <input id="frame-slider" type="range" min="0" max="11" step="1" value="0" aria-label="Position on the interpolation path" />
+            <div class="range-labels"><span>A · Start</span><span>B · End</span></div>
+            <div class="endpoint-summary">
+              <div><span id="start-name">A · Digit 7</span><strong id="start-summary">Loading…</strong></div>
+              <div><span id="end-name">B · Digit 2</span><strong id="end-summary">Loading…</strong></div>
+            </div>
+            <div class="endpoint-controls" role="group" aria-label="Choose digits for the two endpoints">
+              <label for="start-digit">Start digit<select id="start-digit" disabled><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7" selected>7</option><option value="8">8</option><option value="9">9</option></select></label>
+              <label for="end-digit">End digit<select id="end-digit" disabled><option value="0">0</option><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select></label>
+            </div>
+            <p id="interpolation-caption" class="caption">The decoder turns each point on the line into an image.</p>
+          </article>
+          <article class="demo-card latent-card">
+            <div class="card-topline"><span>Latent space</span><span>10,000 test images</span></div>
+            <div id="latent-visual" class="latent-visual" role="img" aria-label="MNIST latent space with a straight path from 7 to 2">
+              <img src="assets/latent_space.png" width="900" height="760" alt="Scatter plot of the encoded MNIST test set, colored by digit" />
+              <svg id="latent-overlay" class="latent-overlay" viewBox="0 0 900 760" preserveAspectRatio="none" aria-hidden="true">
+                <line id="latent-route-shadow" class="latent-route-shadow" x1="0" y1="0" x2="0" y2="0"></line>
+                <line id="latent-route" class="latent-route" x1="0" y1="0" x2="0" y2="0"></line>
+                <circle id="latent-start" class="latent-endpoint latent-start" cx="0" cy="0" r="10"></circle>
+                <circle id="latent-end" class="latent-endpoint latent-end" cx="0" cy="0" r="10"></circle>
+                <circle id="latent-current" class="latent-current" cx="0" cy="0" r="8"></circle>
+                <text id="latent-start-label" class="latent-label" x="0" y="0"></text>
+                <text id="latent-end-label" class="latent-label" x="0" y="0"></text>
+              </svg>
+            </div>
+            <div class="digit-key" role="group" aria-label="Digit colors">
+              <span style="--digit:#264653">0</span>
+              <span style="--digit:#e76f51">1</span>
+              <span style="--digit:#2a9d8f">2</span>
+              <span style="--digit:#e9c46a">3</span>
+              <span style="--digit:#f4a261">4</span>
+              <span style="--digit:#6a4c93">5</span>
+              <span style="--digit:#1982c4">6</span>
+              <span style="--digit:#8ac926">7</span>
+              <span style="--digit:#ff595e">8</span>
+              <span style="--digit:#ffca3a">9</span>
+            </div>
+            <div class="latent-path-legend"><span class="legend-line"></span><span>Linear path</span><span class="legend-dot"></span><span>Current point</span></div>
+            <div class="map-point-controls" role="group" aria-label="Place endpoints on the map">
+              <span id="map-point-status" role="status">Loading the map…</span>
+              <div>
+                <button id="map-start-mode" type="button" disabled>Set start</button>
+                <button id="map-end-mode" type="button" disabled>Set end</button>
+                <button id="reset-digit-endpoints" type="button" hidden>Use digits</button>
+              </div>
+            </div>
+            <p id="latent-path-caption" class="caption">Colors show the true digit labels. Along the line, the decoded image can resemble a third digit as the path crosses another cluster. The clusters overlap, so a color alone cannot predict the output.</p>
+          </article>
+        </div>
+        <div class="grid-demo-card">
+          <div>
+            <div class="card-topline"><span>Decoder grid</span><span>z₁, z₂ ∈ [−3, 3]</span></div>
+            <h3>Read the map one row at a time</h3>
+            <p>Each tile shows what the decoder draws at one point on a 9 × 9 grid. Moving right increases z₁. Moving down increases z₂. Follow a row and watch loops close, strokes tilt and one digit take on the shape of another.</p>
+          </div>
+          <img src="assets/latent_grid.png" alt="A nine-by-nine grid of decoded digits spanning both latent coordinates" />
+        </div>
+      </div>
+    </section>
+
+    <section class="section results-section" id="results">
+      <div class="container">
+        <div class="section-heading compact">
+          <p class="eyebrow">03 / Results</p>
+          <h2>Reconstructing and generating digits</h2>
+          <p>We trained a fully connected VAE on MNIST for eight epochs. With only two latent coordinates, the model often preserves a digit’s outline but loses fine details.</p>
+        </div>
+        <div class="result-grid">
+          <article class="result-card large">
+            <div class="card-topline"><span>Reconstruction</span><span>16 test images</span></div>
+            <img src="assets/reconstructions.png" alt="Original MNIST digits above their reconstructions, aligned by column" />
+            <h3>Which strokes survive?</h3>
+            <p>Compare each input in the top row with the reconstruction beneath it. The 7 in the first column keeps its slant. The 4 in the fifth column gains a loop and looks more like a 9.</p>
+            <div class="path-example">
+              <div class="card-topline"><span>Interpolation</span><span>7 to 2</span></div>
+              <div class="frame-strip" role="img" aria-label="Twelve decoded images along the path from a 7 to a 2">
+                <img src="assets/interpolation_frames/frame-00.png" alt="" />
+                <img src="assets/interpolation_frames/frame-01.png" alt="" />
+                <img src="assets/interpolation_frames/frame-02.png" alt="" />
+                <img src="assets/interpolation_frames/frame-03.png" alt="" />
+                <img src="assets/interpolation_frames/frame-04.png" alt="" />
+                <img src="assets/interpolation_frames/frame-05.png" alt="" />
+                <img src="assets/interpolation_frames/frame-06.png" alt="" />
+                <img src="assets/interpolation_frames/frame-07.png" alt="" />
+                <img src="assets/interpolation_frames/frame-08.png" alt="" />
+                <img src="assets/interpolation_frames/frame-09.png" alt="" />
+                <img src="assets/interpolation_frames/frame-10.png" alt="" />
+                <img src="assets/interpolation_frames/frame-11.png" alt="" />
+              </div>
+              <h3>Why does a 9 appear?</h3>
+              <p>Near the middle of the path, the top stroke curls into a loop. The line passes through a region where the model has learned to draw that shape. Try a different path on the <a href="#demo">interactive map</a> to see how the transition changes.</p>
+            </div>
+          </article>
+          <article class="result-card">
+            <div class="card-topline"><span>Generation</span><span>z ∼ N(0, I)</span></div>
+            <img src="assets/samples.png" alt="64 digits generated from random latent points" />
+            <h3>Starting from noise</h3>
+            <p>We drew 64 points from the standard normal prior. Some outputs are easy to read. Others blend features of several digits.</p>
+          </article>
+        </div>
+        <div class="metrics-card">
+          <div><p class="eyebrow">Training loss</p><h3>Most of the drop came early</h3><p>Average loss per image fell from 190.92 to 168.64 in the first two epochs and reached 156.39 by epoch eight. Each value includes reconstruction loss and the KL penalty.</p></div>
+          <figure class="metric-figure">
+            <div class="metric-strip" id="metric-strip" role="group" aria-label="Mean training loss per image by epoch"></div>
+            <figcaption>Training epoch</figcaption>
+          </figure>
+        </div>
+        <div class="ablation-card">
+          <div>
+            <p class="eyebrow">Additional experiments</p>
+            <h3>What changes with more dimensions?</h3>
+            <p>The eight-dimensional model had lower reconstruction error. It trained for five epochs and the baseline trained for eight, so this comparison cannot isolate the effect of dimensionality. We kept two dimensions for the interactive map.</p>
+          </div>
+          <table>
+            <thead><tr><th scope="col">Dimensions</th><th scope="col">Epochs</th><th scope="col">KL weight β</th><th scope="col">Test BCE</th><th scope="col">Test SSE</th></tr></thead>
+            <tbody id="ablation-body"><tr><td colspan="5">Loading experiment results…</td></tr></tbody>
+          </table>
+          <p class="table-note">We sum binary cross-entropy (BCE) and squared error (SSE) over 784 pixels and average each metric over the test images. Lower values indicate closer reconstructions. Reducing β to 0.3 slightly lowered SSE but raised BCE.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section paper-section" id="paper">
+      <div class="container paper-grid">
+        <div>
+          <p class="eyebrow">04 / Original paper</p>
+          <h2>Auto-Encoding<br />Variational Bayes</h2>
+          <p>Kingma and Welling showed how to train deep latent variable models with stochastic gradients. Our MNIST experiment illustrates their reparameterization trick and explores the geometry of a small VAE.</p>
+        </div>
+        <div class="paper-meta">
+          <div><span>Authors</span><strong>Diederik P. Kingma<br />Max Welling</strong></div>
+          <div><span>Preprint</span><strong>arXiv:1312.6114 (2013)</strong></div>
+          <div><span>Published at</span><strong>ICLR 2014</strong></div>
+          <a class="button primary" href="https://arxiv.org/abs/1312.6114" target="_blank" rel="noopener noreferrer">Read the paper <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><div class="container"><span>VAE Lab · MNIST reproduction</span><a href="#top">Back to top ↑</a></div></footer>
+  <script src="app.js"></script>
+</body>
+</html>
